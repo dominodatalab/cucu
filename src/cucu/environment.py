@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 from behave.model import Status
+from contextlib import contextmanager
 from mpire.exception import InterruptWorker
 
 from cucu import config, init_scenario_hook_variables, logger
@@ -487,3 +488,11 @@ def stop_selenium_keep_alive(ctx):
     if keep_alive:
         keep_alive.stop()
         ctx.selenium_keep_alive = None
+
+
+@contextmanager
+def keep_selenium_alive(ctx):
+    try:
+        yield start_selenium_keep_alive(ctx)
+    finally:
+        stop_selenium_keep_alive(ctx)
