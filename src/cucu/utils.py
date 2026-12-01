@@ -332,8 +332,8 @@ def take_screenshot(ctx, step_name, label="", element=None):
         location.update(top_level_rect)
         # Clip the element's rect to the screenshot so the highlight never
         # extends past the image (tall elements, or ones partly scrolled out).
-        left = max(location["x"], 0)
-        top = max(location["y"], 0)
+        left = min(max(location["x"], 0), size["width"])
+        top = min(max(location["y"], 0), size["height"])
         right = min(location["x"] + location["width"], size["width"])
         bottom = min(location["y"] + location["height"], size["height"])
         highlight = {

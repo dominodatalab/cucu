@@ -116,3 +116,69 @@ def test_take_screenshot_only_walks_frames_for_element(
         utils.take_screenshot(ctx, "step", element=element)
 
     assert walk.called is expects_frame_walk
+
+
+@pytest.mark.parametrize(
+    "rect, expected_ratios",
+    [
+        pytest.param(
+            {"x": 100, "y": 50, "width": 200, "height": 100},
+            {"top": 0.25, "left": 0.1, "height": 0.5, "width": 0.2},
+            id="inside-viewport-unchanged",
+        ),
+        pytest.param(
+            {"x": 100, "y": 150, "width": 200, "height": 500},
+            {"top": 0.75, "left": 0.1, "height": 0.25, "width": 0.2},
+            id="taller-than-viewport-clipped-at-bottom",
+        ),
+        pytest.param(
+            {"x": 900, "y": 50, "width": 400, "height": 100},
+            {"top": 0.25, "left": 0.9, "height": 0.5, "width": 0.1},
+            id="wider-than-viewport-clipped-at-right",
+        ),
+        pytest.param(
+            {"x": 100, "y": -100, "width": 200, "height": 300},
+            {"top": 0.0, "left": 0.1, "height": 1.0, "width": 0.2},
+            id="starts-above-viewport-clipped-at-top",
+        ),
+        pytest.param(
+            {"x": -50, "y": 50, "width": 150, "height": 100},
+            {"top": 0.25, "left": 0.0, "height": 0.5, "width": 0.1},
+            id="starts-left-of-viewport-clipped-at-left",
+        ),
+        pytest.param(
+            {"x": 100, "y": 300, "width": 200, "height": 100},
+            {"top": 1.0, "left": 0.1, "height": 0.0, "width": 0.2},
+            id="fully-below-viewport-is-empty",
+        ),
+    ],
+)
+def test_take_screenshot_clips_highlight_to_viewport(
+    tmp_path, rect, expected_ratios
+):
+    ctx = MagicMock()
+    ctx.scenario_dir = str(tmp_path)
+    ctx.step_index = 0
+    ctx.current_step = SimpleNamespace(step_run_id="id")
+    config = MagicMock()
+    config.__getitem__.side_effect = {
+        "__STEP_SCREENSHOT_COUNT": 0,
+        "CUCU_MONITOR_PNG": None,
+    }.__getitem__
+    config.hide_secrets.side_effect = lambda text: text
+
+    with (
+        patch.object(utils, "CONFIG", config),
+        patch.object(
+            utils,
+            "get_top_level_rect_and_size",
+            return_value=(rect, {"width": 1000, "height": 200}),
+        ),
+    ):
+        utils.take_screenshot(ctx, "step", element=FakeElement())
+
+    highlight = ctx.current_step.screenshots[0]["highlight"]
+    check.almost_equal(highlight["top_ratio"], expected_ratios["top"])
+    check.almost_equal(highlight["left_ratio"], expected_ratios["left"])
+    check.almost_equal(highlight["height_ratio"], expected_ratios["height"])
+    check.almost_equal(highlight["width_ratio"], expected_ratios["width"])
