@@ -17,25 +17,13 @@ function fitHighlightToImage(highlightDiv) {
     left: imgViewportRect["left"] + window.pageXOffset,
   };
 
-  // Clamp the highlight so it never extends past the bottom/right edge of the
-  // screenshot (the element may be taller than the visible viewport).
-  const topOffset = targetDimensions["height"] * highlightDiv.getAttribute("top-ratio");
-  const leftOffset = targetDimensions["width"] * highlightDiv.getAttribute("left-ratio");
-  const highlightHeight = Math.max(0, Math.min(
-    targetDimensions["height"] * highlightDiv.getAttribute("height-ratio"),
-    targetDimensions["height"] - topOffset,
-  ));
-  const highlightWidth = Math.max(0, Math.min(
-    targetDimensions["width"] * highlightDiv.getAttribute("width-ratio"),
-    targetDimensions["width"] - leftOffset,
-  ));
-
   const updatedHighlightStyle = [
     "position:absolute",
-    `height:${highlightHeight}px`,
-    `width:${highlightWidth}px`,
-    `top:${topOffset + targetDimensions["top"]}px`,
-    `left:${leftOffset + targetDimensions["left"]}px`,
+    `height:${targetDimensions["height"] * highlightDiv.getAttribute("height-ratio")}px`,
+    `width:${targetDimensions["width"] * highlightDiv.getAttribute("width-ratio")}px`,
+    `top:${(targetDimensions["height"] * highlightDiv.getAttribute("top-ratio")) + targetDimensions["top"]}px`,
+    `left:${(targetDimensions["width"] * highlightDiv.getAttribute("left-ratio")) + targetDimensions["left"]}px`,
+    "box-sizing:border-box",
     "border:2px solid magenta",
     "border-radius:2px",
   ].join(";");

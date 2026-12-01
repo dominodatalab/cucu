@@ -157,7 +157,7 @@ body {
 /* highlight overlay — absolute % coords map 1-to-1 with screenshot viewport ratios */
 .highlight-overlay {
   position: absolute; pointer-events: none;
-  box-sizing: border-box; /* so max-height/max-width clamp includes the border */
+  box-sizing: border-box; /* border stays inside the clipped rect */
   border: 2px solid magenta;
   border-radius: 2px;
 }
