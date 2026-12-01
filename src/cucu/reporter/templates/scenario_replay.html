@@ -144,7 +144,7 @@
       <div class="highlight-overlay"
            style="display:none"
            x-show="highlight && _videoHighlight"
-           :style="_videoHighlight ? 'top:'+_videoHighlight.top_ratio*100+'%;left:'+_videoHighlight.left_ratio*100+'%;width:'+_videoHighlight.width_ratio*100+'%;height:'+_videoHighlight.height_ratio*100+'%' : ''">
+           :style="_videoHighlight ? 'top:'+_videoHighlight.top_ratio*100+'%;left:'+_videoHighlight.left_ratio*100+'%;width:'+_videoHighlight.width_ratio*100+'%;height:'+_videoHighlight.height_ratio*100+'%;max-height:calc(100% - '+_videoHighlight.top_ratio*100+'%);max-width:calc(100% - '+_videoHighlight.left_ratio*100+'%)' : ''">
       </div>
     </div>
   </div>
@@ -163,7 +163,7 @@
              alt="{{ escape(image['label']) }}"
              title="{{ escape(image['label']) }}">
         {% if image['highlight'] %}
-        <div class="highlight-overlay" style="top:{{ '%.3f'|format(image['highlight']['top_ratio']*100) }}%;left:{{ '%.3f'|format(image['highlight']['left_ratio']*100) }}%;width:{{ '%.3f'|format(image['highlight']['width_ratio']*100) }}%;height:{{ '%.3f'|format(image['highlight']['height_ratio']*100) }}%"></div>
+        <div class="highlight-overlay" style="top:{{ '%.3f'|format(image['highlight']['top_ratio']*100) }}%;left:{{ '%.3f'|format(image['highlight']['left_ratio']*100) }}%;width:{{ '%.3f'|format(image['highlight']['width_ratio']*100) }}%;height:{{ '%.3f'|format(image['highlight']['height_ratio']*100) }}%;max-height:calc(100% - {{ '%.3f'|format(image['highlight']['top_ratio']*100) }}%);max-width:calc(100% - {{ '%.3f'|format(image['highlight']['left_ratio']*100) }}%)"></div>
         {% endif %}
       </div>
       {% endfor %}
