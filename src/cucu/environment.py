@@ -1,12 +1,12 @@
 import json
 import sys
 import traceback
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 
 import yaml
 from behave.model import Status
-from contextlib import contextmanager
 from mpire.exception import InterruptWorker
 
 from cucu import config, init_scenario_hook_variables, logger
