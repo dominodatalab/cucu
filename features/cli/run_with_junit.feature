@@ -12,8 +12,8 @@ Feature: Run with JUnit
       And I should see a file at "{CUCU_RESULTS_DIR}/junit_files/Echo.xml"
 
   Scenario: User can see the error message for tables in the JUnit XML results
-    Given I run the command "cucu run data/features/feature_with_failing_scenario_with_table.feature --results {CUCU_RESULTS_DIR}/tables_in_output_results" and save stdout to "STDOUT" and expect exit code "1"
-     Then I should see the file at "{CUCU_RESULTS_DIR}/tables_in_output_results/Feature with failing to find a table.xml" contains the following:
+    Given I run the command "cucu run data/features/feature_with_failing_scenario_with_table.feature --results {CUCU_RESULTS_DIR}/tables_in_junit_results" and save stdout to "STDOUT" and expect exit code "1"
+     Then I should see the file at "{CUCU_RESULTS_DIR}/tables_in_junit_results/Feature with failing to find a table.xml" contains the following:
       """
       AssertionError: unable to find desired table
       expected:
