@@ -7,7 +7,7 @@ and this project closely adheres to [Semantic Versioning](https://semver.org/spe
 
 # 1.4.46
 
-- Add - Offer start_selenium_keep_alive and stop_selenium_keep_alive as a single context manager, keep_selenium_alive
+- Add - `keep_selenium_alive(ctx)` context manager (`from cucu.environment import keep_selenium_alive`) that pairs `start_selenium_keep_alive` and `stop_selenium_keep_alive` for long-running steps
 
 # 1.4.45
 
