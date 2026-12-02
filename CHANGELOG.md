@@ -8,6 +8,7 @@ and this project closely adheres to [Semantic Versioning](https://semver.org/spe
 # 1.4.46
 
 - Add - `keep_selenium_alive(ctx)` context manager (`from cucu.environment import keep_selenium_alive`) that pairs `start_selenium_keep_alive` and `stop_selenium_keep_alive` for long-running steps
+- Fix - flaky JUnit table test that shared its results folder with a parallel feature
 
 # 1.4.45
 
