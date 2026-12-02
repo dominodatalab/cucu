@@ -62,11 +62,11 @@ Feature: Tags
       """
 
   Scenario: User can collect tags without applying redaction to them
-    Given I create a file at "{CUCU_RESULTS_DIR}/features_with_secrets/environment.py" with the following:
+    Given I create a file at "{CUCU_RESULTS_DIR}/tagged_features_with_secrets/environment.py" with the following:
       """
       from cucu.environment import *
       """
-      And I create a file at "{CUCU_RESULTS_DIR}/features_with_secrets/steps/__init__.py" with the following:
+      And I create a file at "{CUCU_RESULTS_DIR}/tagged_features_with_secrets/steps/__init__.py" with the following:
       """
       from cucu import run_steps
       from cucu.steps import *
@@ -80,12 +80,12 @@ Feature: Tags
           \"\"\",
           )
       """
-      And I create a file at "{CUCU_RESULTS_DIR}/features_with_secrets/cucurc.yml" with the following:
+      And I create a file at "{CUCU_RESULTS_DIR}/tagged_features_with_secrets/cucurc.yml" with the following:
       """
       CUCU_SECRETS: SECRET_NUMBER
       SECRET_NUMBER: '123'
       """
-      And I create a file at "{CUCU_RESULTS_DIR}/features_with_secrets/features/feature_that_tags_the_beans.feature" with the following:
+      And I create a file at "{CUCU_RESULTS_DIR}/tagged_features_with_secrets/features/feature_that_tags_the_beans.feature" with the following:
       """
       Feature: Feature with a tag that would be redacted
 
@@ -94,6 +94,6 @@ Feature: Tags
          Given I echo "This is not secret"
           Then I echo "Only the tag is secret"
       """
-     When I run the command "cucu tags {CUCU_RESULTS_DIR}/features_with_secrets" and save stdout to "STDOUT", stderr to "STDERR" and expect exit code "0"
+     When I run the command "cucu tags {CUCU_RESULTS_DIR}/tagged_features_with_secrets" and save stdout to "STDOUT", stderr to "STDERR" and expect exit code "0"
      Then I should see "{STDOUT}" contains "tag-555123555"
       And I should see "{STDOUT}" does not contain "555***555"
