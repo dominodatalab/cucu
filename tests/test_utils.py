@@ -148,8 +148,13 @@ def test_take_screenshot_only_walks_frames_for_element(
         ),
         pytest.param(
             {"x": 100, "y": 300, "width": 200, "height": 100},
-            {"top": 1.0, "left": 0.1, "height": 0.0, "width": 0.2},
+            None,
             id="fully-below-viewport-is-empty",
+        ),
+        pytest.param(
+            {"x": 1100, "y": 50, "width": 200, "height": 100},
+            None,
+            id="fully-right-of-viewport-is-empty",
         ),
     ],
 )
@@ -178,6 +183,9 @@ def test_take_screenshot_clips_highlight_to_viewport(
         utils.take_screenshot(ctx, "step", element=FakeElement())
 
     highlight = ctx.current_step.screenshots[0]["highlight"]
+    if expected_ratios is None:
+        assert highlight == {}
+        return
     check.almost_equal(highlight["top_ratio"], expected_ratios["top"])
     check.almost_equal(highlight["left_ratio"], expected_ratios["left"])
     check.almost_equal(highlight["height_ratio"], expected_ratios["height"])

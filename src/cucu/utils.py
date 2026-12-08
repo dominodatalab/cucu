@@ -336,12 +336,13 @@ def take_screenshot(ctx, step_name, label="", element=None):
         top = min(max(location["y"], 0), size["height"])
         right = min(location["x"] + location["width"], size["width"])
         bottom = min(location["y"] + location["height"], size["height"])
-        highlight = {
-            "height_ratio": max(bottom - top, 0) / size["height"],
-            "width_ratio": max(right - left, 0) / size["width"],
-            "top_ratio": top / size["height"],
-            "left_ratio": left / size["width"],
-        }
+        if right > left and bottom > top:
+            highlight = {
+                "height_ratio": (bottom - top) / size["height"],
+                "width_ratio": (right - left) / size["width"],
+                "top_ratio": top / size["height"],
+                "left_ratio": left / size["width"],
+            }
     else:
         size = ctx.browser.execute(VIEWPORT_SIZE_SCRIPT)
 

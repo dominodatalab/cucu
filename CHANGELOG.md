@@ -9,6 +9,7 @@ and this project closely adheres to [Semantic Versioning](https://semver.org/spe
 
 - Fix - screenshot highlights in HTML reports are clipped to the screenshot, so a tall or partly off-screen element no longer draws a box past the image edge
 - Change - the replay view highlight uses the same magenta border as the classic view
+- Fix - elements fully outside the screenshot get no highlight instead of a thin line on the image edge
 
 # 1.4.46
 
