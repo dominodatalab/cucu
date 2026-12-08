@@ -1,6 +1,7 @@
 import json
 import sys
 import traceback
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 
@@ -487,3 +488,18 @@ def stop_selenium_keep_alive(ctx):
     if keep_alive:
         keep_alive.stop()
         ctx.selenium_keep_alive = None
+
+
+@contextmanager
+def keep_selenium_alive(ctx):
+    keep_alive = getattr(ctx, "selenium_keep_alive", None)
+    if keep_alive and keep_alive.active:
+        # already running (e.g. inside after_scenario): leave it to its owner
+        yield keep_alive
+        return
+
+    try:
+        start_selenium_keep_alive(ctx)
+        yield getattr(ctx, "selenium_keep_alive", None)
+    finally:
+        stop_selenium_keep_alive(ctx)
