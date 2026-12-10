@@ -45,3 +45,10 @@ Feature: Radio Buttons
      Then I should see the radio button "False" is not selected
       And I should see the radio button "True" is selected
       And I should see the text "Selected tab: true"
+
+  Scenario: User can select the right radio button when labels are wrapped in a shared container
+    Given I should see the radio button "pvc-generic-242f46cb4a1d" is not selected
+      And I should see the radio button "pvc-generic-c21a10aaa557" is not selected
+     When I select the radio button "pvc-generic-c21a10aaa557" if it is not selected
+     Then I should see the radio button "pvc-generic-242f46cb4a1d" is not selected
+      And I should see the radio button "pvc-generic-c21a10aaa557" is selected
