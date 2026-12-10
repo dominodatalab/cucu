@@ -1,25 +1,19 @@
 """Video encoding for scenario screenshots using per-frame timestamps."""
 
 import hashlib
-import json
 import logging
-import math
 import os
 import shutil
-import sqlite3
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
 from pathlib import Path
-from types import SimpleNamespace
 
 import imageio_ffmpeg
 from PIL import Image, ImageDraw, ImageFont
 
 from cucu.config import CONFIG
 from cucu.db import step
-from cucu.utils import ellipsize_filename
 
 logger = logging.getLogger(__name__)
 
@@ -342,21 +336,6 @@ def encode_workers():
     return max(1, min(6, os.cpu_count() or 1))
 
 
-def encode_start_remaining(workers):
-    """Unfinished-feature count at which `cucu run` starts encoding videos.
-
-    Uses CUCU_VIDEO_ENCODE_START_REMAINING when set (negative disables
-    encoding during the run); otherwise ceil(workers / 2) - 1, so encoding
-    starts once more than half the run's workers are idle.
-    """
-    configured = str(
-        CONFIG.get("CUCU_VIDEO_ENCODE_START_REMAINING", "") or ""
-    ).strip()
-    if configured:
-        return int(configured)
-    return math.ceil(workers / 2) - 1
-
-
 def _encode_job(job):
     """Encode one (frame_specs, width, height, output_path, copy_to) job."""
     frame_specs, width, height, output_path, copy_to = job
@@ -390,134 +369,6 @@ def encode_videos_parallel(jobs, workers=None):
     jobs = sorted(jobs, key=lambda job: len(job[0]), reverse=True)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return sum(pool.map(_encode_job, jobs))
-
-
-def _json_column(value):
-    return json.loads(value) if value else None
-
-
-class RunVideoEncoder:
-    """Encodes scenario videos while `cucu run` finishes its last features.
-
-    Once at most `start_remaining` features are unfinished, every finished
-    feature's scenarios are encoded on a thread pool, so the report step only
-    copies the videos. Steps are read from the per-worker run DBs, which are
-    only consolidated into run.db after the run. Frame gathering runs in the
-    caller's thread because it swaps CONFIG to each scenario's saved config
-    for secret redaction, exactly like the report does.
-    """
-
-    def __init__(self, results_dir, start_remaining, workers):
-        self.results_dir = Path(results_dir)
-        self.start_remaining = start_remaining
-        self.workers = workers
-        self.pool = None
-        self.futures = []
-        self.done_features = set()
-
-    def poll(self, remaining):
-        """Call from the run's polling loop with the unfinished feature count."""
-        if self.pool is None:
-            if remaining > self.start_remaining:
-                return
-            logger.info(
-                f"{remaining} features remaining, encoding scenario videos "
-                f"with {self.workers} workers during the run"
-            )
-            self.pool = ThreadPoolExecutor(max_workers=self.workers)
-        for job in self._gather_finished():
-            self.futures.append(self.pool.submit(_encode_job, job))
-
-    def finish(self, cancel=False):
-        """Encode what's left (unless cancelled) and wait for in-flight encodes.
-
-        Safe to call more than once. Returns the number of videos encoded.
-        """
-        if not cancel:
-            self.poll(0)
-        if self.pool is None:
-            return 0
-        self.pool.shutdown(wait=True, cancel_futures=cancel)
-        self.pool = None
-        self.start_remaining = -1  # never restart after finishing
-        encoded = sum(
-            1 for f in self.futures if not f.cancelled() and f.result()
-        )
-        logger.info(f"Encoded {encoded} scenario videos during the run")
-        return encoded
-
-    def _gather_finished(self):
-        jobs = []
-        run_id = CONFIG["CUCU_RUN_ID"]
-        for db_path in sorted(self.results_dir.glob(f"run_{run_id}_*.db")):
-            try:
-                with closing(
-                    sqlite3.connect(
-                        db_path.resolve().as_uri() + "?mode=ro",
-                        uri=True,
-                        timeout=1,
-                    )
-                ) as conn:
-                    self._gather_db(conn, jobs)
-            except sqlite3.Error as e:
-                # a worker may be mid-write; its features are retried next poll
-                logger.debug(f"Skipping {db_path.name} this poll: {e}")
-        return jobs
-
-    def _gather_db(self, conn, jobs):
-        features = conn.execute(
-            "SELECT feature_run_id, name FROM feature "
-            "WHERE end_at IS NOT NULL AND COALESCE(status, '') != 'untested'"
-        ).fetchall()
-        for feature_run_id, feature_name in features:
-            if feature_run_id in self.done_features:
-                continue
-            feature_dir = self.results_dir / ellipsize_filename(feature_name)
-            scenarios = conn.execute(
-                "SELECT scenario_run_id, name FROM scenario "
-                "WHERE feature_run_id = ? ORDER BY seq",
-                (feature_run_id,),
-            ).fetchall()
-            for scenario_run_id, scenario_name in scenarios:
-                scenario_dir = feature_dir / ellipsize_filename(scenario_name)
-                output_path = scenario_dir / "screenshots.mp4"
-                if not scenario_dir.is_dir() or (
-                    output_path.exists() and output_path.stat().st_size > 0
-                ):
-                    continue
-                steps_list = [
-                    SimpleNamespace(
-                        keyword=keyword,
-                        name=name,
-                        status=status,
-                        text=_json_column(text),
-                        screenshots=_json_column(screenshots),
-                    )
-                    for keyword, name, status, text, screenshots in conn.execute(
-                        "SELECT keyword, name, status, text, screenshots "
-                        "FROM step WHERE scenario_run_id = ? ORDER BY seq",
-                        (scenario_run_id,),
-                    )
-                ]
-                config_path = scenario_dir / "logs" / "cucu.config.yaml.txt"
-                CONFIG.snapshot("run-video-gather")
-                try:
-                    if config_path.exists():
-                        CONFIG.load(config_path)
-                    gathered = gather_scenario_frames(steps_list, scenario_dir)
-                except Exception as e:
-                    logger.warning(
-                        f"Failed to gather frames for {scenario_dir}: {e}"
-                    )
-                    gathered = None
-                finally:
-                    CONFIG.restore(with_pop=True)
-                if gathered:
-                    frame_specs, width, height = gathered
-                    jobs.append(
-                        (frame_specs, width, height, output_path, None)
-                    )
-            self.done_features.add(feature_run_id)
 
 
 def encode_scenario_video(scenario_obj, scenario_dir):
