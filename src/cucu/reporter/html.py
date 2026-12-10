@@ -16,6 +16,7 @@ from cucu.ansi_parser import parse_log_to_html
 from cucu.config import CONFIG
 from cucu.reporter import encoder as video_encoder
 from cucu.utils import (
+    available_cpus,
     ellipsize_filename,
     parse_iso_timestamp,
 )
@@ -463,6 +464,10 @@ def build_cleanup_steps(after_hooks, scenario_start_at):
 
 
 def generate(results: Path, basepath: Path, workers: int | None = None):
+    if workers is None:
+        # rendering is mostly GIL-bound and plateaus around 2 threads
+        workers = min(4, available_cpus())
+
     ## Jinja2 templates setup
     package_loader = jinja2.PackageLoader("cucu.reporter", "templates")
     templates = jinja2.Environment(loader=package_loader)  # nosec
@@ -497,11 +502,8 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
         feature_count = db.feature.select().count()
         scenario_count = db.scenario.select().count()
         step_count = db.step.select().count()
-        worker_suffix = (
-            f" using {workers} workers" if workers and workers > 1 else ""
-        )
         logger.info(
-            f"Starting to process {feature_count} features, {scenario_count} scenarios, and {step_count} steps for report{worker_suffix}"
+            f"Starting to process {feature_count} features, {scenario_count} scenarios, and {step_count} steps for report using {workers} workers"
         )
 
         db_features = db.feature.select().order_by(db.feature.start_at)
@@ -806,7 +808,7 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
                 )
 
             # Fan out per-scenario render work.
-            use_threads = workers is not None and workers > 1
+            use_threads = workers > 1
             if use_threads:
                 executor = ThreadPoolExecutor(max_workers=workers)
                 futures = [

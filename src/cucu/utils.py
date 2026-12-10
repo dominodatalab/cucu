@@ -5,6 +5,7 @@ the src/cucu/__init__.py
 
 import hashlib
 import logging
+import math
 import os
 import pkgutil
 import re
@@ -594,3 +595,42 @@ class SeleniumKeepAlive:
 
             # Wait before next ping
             time.sleep(self.interval)
+
+
+CGROUP_ROOT = Path("/sys/fs/cgroup")
+
+
+def _cgroup_cpu_limit():
+    """CPU limit from the container's cgroup quota, or None when unlimited."""
+    cpu_max = CGROUP_ROOT / "cpu.max"  # cgroup v2: "<quota|max> <period>"
+    if cpu_max.exists():
+        quota, period = cpu_max.read_text().split()
+        if quota == "max":
+            return None
+        return int(quota) / int(period)
+
+    quota_file = CGROUP_ROOT / "cpu" / "cpu.cfs_quota_us"  # cgroup v1
+    if quota_file.exists():
+        quota = int(quota_file.read_text())
+        if quota <= 0:
+            return None
+        period = int((CGROUP_ROOT / "cpu" / "cpu.cfs_period_us").read_text())
+        return quota / period
+
+    return None
+
+
+def available_cpus():
+    """CPUs this process can actually use: the host's cores narrowed by CPU
+    affinity and by a container's cgroup CPU quota, which os.cpu_count()
+    ignores (it reports every host core inside a CI container)."""
+    if hasattr(os, "sched_getaffinity"):
+        cpus = len(os.sched_getaffinity(0))
+    else:
+        cpus = os.cpu_count() or 1
+
+    limit = _cgroup_cpu_limit()
+    if limit:
+        cpus = min(cpus, math.floor(limit))
+
+    return max(1, cpus)

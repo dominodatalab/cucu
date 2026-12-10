@@ -548,7 +548,6 @@ def run(
                 results_dir=results,
                 report_folder=report,
                 junit_folder=junit,
-                workers=workers,
             )
 
 
@@ -636,7 +635,7 @@ def _generate_report(
     "--workers",
     default=None,
     type=int,
-    help="number of workers to use for parallel report generation",
+    help="number of workers for parallel report rendering; defaults to min(4, available CPUs)",
 )
 @click.option(
     "-e",

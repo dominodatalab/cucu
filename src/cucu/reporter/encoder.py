@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from cucu.config import CONFIG
 from cucu.db import step
+from cucu.utils import available_cpus
 
 logger = logging.getLogger(__name__)
 
@@ -325,7 +326,7 @@ def encode_frame_specs(frame_specs, output_path, width, height):
 def encode_workers():
     """Worker count for parallel video encoding.
 
-    Uses CUCU_VIDEO_ENCODE_WORKERS when set; otherwise min(6, cpu count).
+    Uses CUCU_VIDEO_ENCODE_WORKERS when set; otherwise min(6, available CPUs).
     Benchmarks on real report workloads plateau around 6 workers (each
     ffmpeg subprocess also runs its own x264 threads), so going wider only
     oversubscribes the CPU.
@@ -333,7 +334,7 @@ def encode_workers():
     configured = str(CONFIG.get("CUCU_VIDEO_ENCODE_WORKERS", "") or "").strip()
     if configured:
         return max(1, int(configured))
-    return max(1, min(6, os.cpu_count() or 1))
+    return min(6, available_cpus())
 
 
 def _encode_job(job):

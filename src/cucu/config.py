@@ -485,7 +485,7 @@ CONFIG.define(
 CONFIG.define(
     "CUCU_VIDEO_ENCODE_WORKERS",
     "number of parallel workers used to encode scenario videos during "
-    "cucu report; defaults to min(6, cpu count), the measured scaling "
+    "cucu report; defaults to min(6, available CPUs), the measured scaling "
     "plateau since each ffmpeg subprocess also runs its own x264 threads",
     default="",
 )
