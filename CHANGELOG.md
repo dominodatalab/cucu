@@ -10,7 +10,7 @@ and this project closely adheres to [Semantic Versioning](https://semver.org/spe
 - Change - speed up `cucu report` video encoding: encode scenario videos in parallel with the ultrafast x264 preset, let ffmpeg decode screenshots directly, and merge identical consecutive frames (`CUCU_VIDEO_ENCODE_WORKERS`, default `min(6, cpu count)`)
 - Fix - `cucu report` on a results folder moved or downloaded from another machine finds its feature folders, scenario configs, and videos instead of resolving them against the current directory
 - Fix - `cucu report` compares the video count against scenarios recorded with `CUCU_SCREENSHOT_VIDEO` on instead of warning on every run without video
-- Change - `cucu report` sizes its render (`min(4, CPUs)`) and video encode (`min(6, CPUs)`) pools from the CPUs actually available, honoring CPU affinity and container cgroup quotas; `-w/--workers` still overrides the render pool, and `cucu run --generate-report` no longer reuses the run's `--workers` for it
+- Change - `cucu report` sizes its render (`min(4, CPUs)`) and video encode (`min(6, CPUs)`) pools from the CPUs actually available, honoring CPU affinity and container cgroup quotas; `-w/--workers` (and `cucu run --workers` with `--generate-report`) still overrides the render pool
 
 # 1.4.48
 

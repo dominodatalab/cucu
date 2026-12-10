@@ -548,6 +548,7 @@ def run(
                 results_dir=results,
                 report_folder=report,
                 junit_folder=junit,
+                workers=workers,
             )
 
 
