@@ -330,12 +330,19 @@ def take_screenshot(ctx, step_name, label="", element=None):
             ctx.browser, element
         )
         location.update(top_level_rect)
-        highlight = {
-            "height_ratio": location["height"] / size["height"],
-            "width_ratio": location["width"] / size["width"],
-            "top_ratio": location["y"] / size["height"],
-            "left_ratio": location["x"] / size["width"],
-        }
+        # Clip the element's rect to the screenshot so the highlight never
+        # extends past the image (tall elements, or ones partly scrolled out).
+        left = min(max(location["x"], 0), size["width"])
+        top = min(max(location["y"], 0), size["height"])
+        right = min(location["x"] + location["width"], size["width"])
+        bottom = min(location["y"] + location["height"], size["height"])
+        if right > left and bottom > top:
+            highlight = {
+                "height_ratio": (bottom - top) / size["height"],
+                "width_ratio": (right - left) / size["width"],
+                "top_ratio": top / size["height"],
+                "left_ratio": left / size["width"],
+            }
     else:
         size = ctx.browser.execute(VIEWPORT_SIZE_SCRIPT)
 
