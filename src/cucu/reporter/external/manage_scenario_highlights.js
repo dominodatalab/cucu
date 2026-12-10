@@ -23,6 +23,7 @@ function fitHighlightToImage(highlightDiv) {
     `width:${targetDimensions["width"] * highlightDiv.getAttribute("width-ratio")}px`,
     `top:${(targetDimensions["height"] * highlightDiv.getAttribute("top-ratio")) + targetDimensions["top"]}px`,
     `left:${(targetDimensions["width"] * highlightDiv.getAttribute("left-ratio")) + targetDimensions["left"]}px`,
+    "box-sizing:border-box",
     "border:2px solid magenta",
     "border-radius:2px",
   ].join(";");

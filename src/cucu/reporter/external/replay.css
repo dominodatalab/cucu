@@ -157,9 +157,9 @@ body {
 /* highlight overlay — absolute % coords map 1-to-1 with screenshot viewport ratios */
 .highlight-overlay {
   position: absolute; pointer-events: none;
-  border: 2px solid rgba(255, 80, 80, 0.9);
-  border-radius: 3px;
-  box-shadow: 0 0 0 2px rgba(255,80,80,0.2), inset 0 0 0 1px rgba(255,80,80,0.15);
+  box-sizing: border-box; /* border stays inside the clipped rect */
+  border: 2px solid magenta;
+  border-radius: 2px;
 }
 body.hide-highlights .highlight-overlay { display: none; }
 /* step-pic-nav badge — same pill style as step-num-badge */
