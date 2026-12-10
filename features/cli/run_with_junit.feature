@@ -12,8 +12,8 @@ Feature: Run with JUnit
       And I should see a file at "{CUCU_RESULTS_DIR}/junit_files/Echo.xml"
 
   Scenario: User can see the error message for tables in the JUnit XML results
-    Given I run the command "cucu run data/features/feature_with_failing_scenario_with_table.feature --results {CUCU_RESULTS_DIR}/tables_in_output_results" and save stdout to "STDOUT" and expect exit code "1"
-     Then I should see the file at "{CUCU_RESULTS_DIR}/tables_in_output_results/Feature with failing to find a table.xml" contains the following:
+    Given I run the command "cucu run data/features/feature_with_failing_scenario_with_table.feature --results {CUCU_RESULTS_DIR}/tables_in_junit_results" and save stdout to "STDOUT" and expect exit code "1"
+     Then I should see the file at "{CUCU_RESULTS_DIR}/tables_in_junit_results/Feature with failing to find a table.xml" contains the following:
       """
       AssertionError: unable to find desired table
       expected:
@@ -72,4 +72,23 @@ Feature: Run with JUnit
       And I should see the file at "{CUCU_RESULTS_DIR}/junit_error_results/Feature that errors on a before hook.xml" contains the following:
       """
       HOOK-ERROR in before_scenario_fail: AssertionError: boom
+      """
+
+  Scenario: JUnit XML testcase element has the expected structure
+    Given I run the command "cucu run data/features/echo.feature --results {CUCU_RESULTS_DIR}/junit_structure_results" and save stdout to "STDOUT", stderr to "STDERR" and expect exit code "0"
+     Then I should see the file at "{CUCU_RESULTS_DIR}/junit_structure_results/Echo.xml" contains the following:
+      """
+      <testsuite name="Echo"
+      """
+      And I should see the file at "{CUCU_RESULTS_DIR}/junit_structure_results/Echo.xml" contains the following:
+      """
+      classname="Echo" name="Echo an environment variable"
+      """
+      And I should see the file at "{CUCU_RESULTS_DIR}/junit_structure_results/Echo.xml" contains the following:
+      """
+      status="passed"
+      """
+      And I should see the file at "{CUCU_RESULTS_DIR}/junit_structure_results/Echo.xml" contains the following:
+      """
+      scenario_run_id="
       """

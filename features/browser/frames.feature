@@ -23,6 +23,13 @@ Feature: Frames
   Scenario: User can see images in iframes
      Then I should see the image with the alt text "Stars"
 
+        * # the "Stars" image lives in the 4th of 6 stacked iframes, below the
+        * # top-level viewport, so it gets no highlight; measured relative to
+        * # its own iframe it would look on screen and get one
+      And I should see the db "{RUN_DB_PATH}" query "SELECT json_extract(screenshots, '$[0].highlight') AS highlight FROM step WHERE name LIKE '%alt text \"Stars\"%'" table matches the following:
+        | highlight |
+        | \{\}      |
+
   Scenario: User can see multiple things across iframes
      When I write "some text" into the input "input type=text"
      Then I should see "some text" in the input "input type=text"
