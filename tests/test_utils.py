@@ -190,3 +190,41 @@ def test_take_screenshot_clips_highlight_to_viewport(
     check.almost_equal(highlight["left_ratio"], expected_ratios["left"])
     check.almost_equal(highlight["height_ratio"], expected_ratios["height"])
     check.almost_equal(highlight["width_ratio"], expected_ratios["width"])
+
+
+@pytest.mark.parametrize(
+    "files, expected",
+    [
+        ({"cpu.max": "200000 100000\n"}, 2.0),
+        ({"cpu.max": "150000 100000\n"}, 1.5),
+        ({"cpu.max": "max 100000\n"}, None),
+        (
+            {
+                "cpu/cpu.cfs_quota_us": "400000\n",
+                "cpu/cpu.cfs_period_us": "100000\n",
+            },
+            4.0,
+        ),
+        ({"cpu/cpu.cfs_quota_us": "-1\n"}, None),
+        ({}, None),
+    ],
+)
+def test_cgroup_cpu_limit(tmp_path, monkeypatch, files, expected):
+    for name, content in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(content)
+    monkeypatch.setattr(utils, "CGROUP_ROOT", tmp_path)
+
+    check.equal(utils._cgroup_cpu_limit(), expected)
+
+
+@pytest.mark.parametrize(
+    "limit, expected", [(None, 16), (4.0, 4), (2.5, 2), (0.5, 1), (32.0, 16)]
+)
+def test_available_cpus_respects_cgroup_limit(monkeypatch, limit, expected):
+    monkeypatch.setattr(
+        utils.os, "sched_getaffinity", lambda pid: range(16), raising=False
+    )
+    monkeypatch.setattr(utils, "_cgroup_cpu_limit", lambda: limit)
+
+    check.equal(utils.available_cpus(), expected)

@@ -16,7 +16,7 @@ from cucu.ansi_parser import parse_log_to_html
 from cucu.config import CONFIG
 from cucu.reporter import encoder as video_encoder
 from cucu.utils import (
-    behave_filepath_to_cucu_logpath,
+    available_cpus,
     ellipsize_filename,
     parse_iso_timestamp,
 )
@@ -384,16 +384,13 @@ def _render_scenario(
     feature_dict,
     scenario_filepath,
     log_files,
-    scen_obj,
-    src_scenario_dir,
-    screenshot_video_enabled,
     screenshots_video,
     screenshots_video_steps,
     scenario_template,
     scenario_replay_template,
     results,
 ):
-    """Render one scenario's HTML and encode its video. Returns 1 if a video was produced."""
+    """Render one scenario's console log, index.html, and replay.html."""
     # generate html version of console log
     for log_file in [x for x in log_files if ".console." in x["name"]]:
         input_file = scenario_filepath / "logs" / log_file["name"]
@@ -402,18 +399,6 @@ def _render_scenario(
             parse_log_to_html(input_file.read_text(encoding="utf-8")),
             encoding="utf-8",
         )
-
-    video_produced = 0
-    if screenshot_video_enabled and scen_obj is not None:
-        try:
-            mp4_src = video_encoder.encode_scenario_video(
-                scen_obj, src_scenario_dir
-            )
-            if mp4_src and mp4_src.exists():
-                shutil.copy2(mp4_src, scenario_filepath / "screenshots.mp4")
-                video_produced = 1
-        except Exception as ex:
-            logger.error(f"Failed to encode {src_scenario_dir}: {ex}")
 
     scenario_filepath.mkdir(parents=True, exist_ok=True)
     rendered_scenario_html = scenario_template.render(
@@ -441,8 +426,6 @@ def _render_scenario(
         screenshots_video_steps=screenshots_video_steps,
     )
     (scenario_filepath / "replay.html").write_text(rendered_replay_html)
-
-    return video_produced
 
 
 def build_cleanup_steps(after_hooks, scenario_start_at):
@@ -481,6 +464,10 @@ def build_cleanup_steps(after_hooks, scenario_start_at):
 
 
 def generate(results: Path, basepath: Path, workers: int | None = None):
+    if workers is None:
+        # rendering is mostly GIL-bound and plateaus around 2 threads
+        workers = min(4, available_cpus())
+
     ## Jinja2 templates setup
     package_loader = jinja2.PackageLoader("cucu.reporter", "templates")
     templates = jinja2.Environment(loader=package_loader)  # nosec
@@ -515,17 +502,16 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
         feature_count = db.feature.select().count()
         scenario_count = db.scenario.select().count()
         step_count = db.step.select().count()
-        worker_suffix = (
-            f" using {workers} workers" if workers and workers > 1 else ""
-        )
         logger.info(
-            f"Starting to process {feature_count} features, {scenario_count} scenarios, and {step_count} steps for report{worker_suffix}"
+            f"Processing {feature_count} features, {scenario_count} scenarios, {step_count} steps using {workers} workers and {video_encoder.encode_workers()} encoders"
         )
 
         db_features = db.feature.select().order_by(db.feature.start_at)
 
         features = []
         video_count = 0
+        video_scenario_count = 0
+        pending_videos = []
 
         for db_feature in db_features:
             if db_feature.status == "untested":
@@ -540,7 +526,18 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
                 logger.debug(
                     f"Combining cucu_runs, using db_path from worker: {db_path}"
                 )
-                feature_results_dir = Path(db_path).parent
+                # db_path is relative to the results dir; older run.db files
+                # store it relative to the original run's cwd, so drop
+                # leading parts until it resolves under this results dir
+                db_dir_parts = Path(db_path).parent.parts
+                feature_results_dir = next(
+                    (
+                        results.joinpath(*db_dir_parts[i:])
+                        for i in range(len(db_dir_parts))
+                        if results.joinpath(*db_dir_parts[i:]).is_dir()
+                    ),
+                    results,
+                )
 
             feature_dict["results_dir"] = feature_results_dir
             feature_dict["folder_name"] = ellipsize_filename(db_feature.name)
@@ -703,9 +700,12 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
                 logs_path = scenario_filepath / "logs"
 
                 # copy run level console log
-                cucu_log_path = behave_filepath_to_cucu_logpath(
-                    Path(db_feature.behave_filepath), results
-                )
+                # cucu run names this log after the feature when given a
+                # feature file and run.console.log when given a directory;
+                # don't re-read the feature file since it may not exist here
+                cucu_log_path = results / f"{db_feature.name}.console.log"
+                if not cucu_log_path.exists():
+                    cucu_log_path = results / "run.console.log"
                 if cucu_log_path.exists():
                     dest_log_path = logs_path / cucu_log_path.name.lower()
                     dest_log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -730,22 +730,55 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
 
                 scenario_dict["logs"] = log_files
 
-                # Compute frame indices and fetch scen_obj in main thread (DB access).
+                # Gather video frames and compute frame indices in the main
+                # thread (DB access, scenario config for secret redaction).
                 screenshots_video = None
                 screenshots_video_steps = None
-                scen_obj = None
-                src_scenario_dir = None
-                screenshot_video_enabled = CONFIG.true("CUCU_SCREENSHOT_VIDEO")
 
-                if screenshot_video_enabled:
+                if CONFIG.true("CUCU_SCREENSHOT_VIDEO"):
+                    video_scenario_count += 1
                     src_scenario_dir = (
                         Path(feature_dict["results_dir"])
                         / feature_dict["folder_name"]
                         / scenario_dict["folder_name"]
                     )
-                    scen_obj = db.scenario.get_by_id(
-                        scenario_dict["scenario_run_id"]
-                    )
+                    mp4_src = src_scenario_dir / "screenshots.mp4"
+
+                    if mp4_src.exists() and mp4_src.stat().st_size > 0:
+                        # Already encoded (e.g. by a previous report run)
+                        shutil.copy2(
+                            mp4_src, scenario_filepath / "screenshots.mp4"
+                        )
+                        video_count += 1
+                    else:
+                        # Gather frame specs now, while this scenario's
+                        # config (secrets redaction) is loaded and the DB is
+                        # available; the actual encoding runs on a thread
+                        # pool after all scenarios are processed.
+                        scen_obj = db.scenario.get_by_id(
+                            scenario_dict["scenario_run_id"]
+                        )
+                        try:
+                            gathered = video_encoder.gather_scenario_frames(
+                                list(scen_obj.steps.order_by(db.step.seq)),
+                                src_scenario_dir,
+                            )
+                            if gathered:
+                                frame_specs, vid_width, vid_height = gathered
+                                pending_videos.append(
+                                    (
+                                        frame_specs,
+                                        vid_width,
+                                        vid_height,
+                                        mp4_src,
+                                        scenario_filepath / "screenshots.mp4",
+                                    )
+                                )
+                        except Exception as ex:
+                            logger.error(
+                                f"Failed to gather frames for {src_scenario_dir}: {ex}"
+                            )
+
                     screenshots_video = "screenshots.mp4"
                     # Assign cumulative frame indices to each screenshot.
                     # The encoder writes one frame per screenshot per step
@@ -769,16 +802,13 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
                         feature_dict,
                         scenario_filepath,
                         log_files,
-                        scen_obj,
-                        src_scenario_dir,
-                        screenshot_video_enabled,
                         screenshots_video,
                         screenshots_video_steps,
                     )
                 )
 
             # Fan out per-scenario render work.
-            use_threads = workers is not None and workers > 1
+            use_threads = workers > 1
             if use_threads:
                 executor = ThreadPoolExecutor(max_workers=workers)
                 futures = [
@@ -792,10 +822,11 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
                     for task in scenario_tasks
                 ]
                 executor.shutdown(wait=True)
-                video_count += sum(f.result() for f in futures)
+                for f in futures:
+                    f.result()
             else:
                 for task in scenario_tasks:
-                    video_count += _render_scenario(
+                    _render_scenario(
                         *task,
                         scenario_template,
                         scenario_replay_template,
@@ -825,10 +856,19 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
                 )
             )
 
+        if pending_videos:
+            encode_workers = video_encoder.encode_workers()
+            logger.info(
+                f"Encoding {len(pending_videos)} scenario videos with {encode_workers} workers"
+            )
+            video_count += video_encoder.encode_videos_parallel(
+                pending_videos, encode_workers
+            )
+
         logger.info(
-            f"Processed scenarios: {scenario_count} == videos: {video_count}"
+            f"Processed scenarios with video: {video_scenario_count} == videos: {video_count}"
         )
-        if video_count != scenario_count:
+        if video_count != video_scenario_count:
             logger.warning(
                 "❌ Failed to generated same number of videos to scenarios"
             )

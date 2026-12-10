@@ -5,15 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project closely adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+# 1.4.49
+
+- Change - speed up `cucu report` video encoding: encode scenario videos in parallel with the ultrafast x264 preset, let ffmpeg decode screenshots directly, and merge identical consecutive frames (`CUCU_VIDEO_ENCODE_WORKERS`, default `min(6, cpu count)`)
+- Fix - `cucu report` on a results folder moved or downloaded from another machine finds its feature folders, scenario configs, and videos instead of resolving them against the current directory
+- Fix - `cucu report` compares the video count against scenarios recorded with `CUCU_SCREENSHOT_VIDEO` on instead of warning on every run without video
+- Change - `cucu report` sizes its render (`min(4, CPUs)`) and video encode (`min(6, CPUs)`) pools from the CPUs actually available, honoring CPU affinity and container cgroup quotas; `-w/--workers` (and `cucu run --workers` with `--generate-report`) still overrides the render pool
+
+# 1.4.48
+
+- Fix - flaky feature tests that shared results or report folders with features running in parallel
+
 # 1.4.47
 
-<<<<<<< HEAD
-- Fix - flaky feature tests that shared results or report folders with features running in parallel
-=======
 - Fix - screenshot highlights in HTML reports are clipped to the screenshot, so a tall or partly off-screen element no longer draws a box past the image edge
 - Change - the replay view highlight uses the same magenta border as the classic view
 - Fix - elements fully outside the screenshot get no highlight instead of a thin line on the image edge
->>>>>>> origin/main
 
 # 1.4.46
 
