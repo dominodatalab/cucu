@@ -2,6 +2,7 @@
 Tests for the cucu database module using Peewee ORM.
 """
 
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -333,3 +334,24 @@ def test_data_consistency_and_null_handling(sample_records_combined):
     )
     check.is_none(retrieved_worker.end_at)
     check.is_none(retrieved_worker.custom_data)
+
+
+def test_consolidate_stores_db_path_relative_to_results(tmp_path):
+    results = tmp_path / "results"
+    results.mkdir()
+    worker_db = results / "run_abc_1.db"
+    db.create_database_file(worker_db)
+    db.cucu_run.create(
+        cucu_run_id="abc",
+        full_arguments=[],
+        filepath="features",
+        start_at="2026-01-01T00:00:00",
+    )
+    db.db.close()
+
+    db.consolidate_database_files(results)
+    db.db.close()
+
+    with sqlite3.connect(results / "run.db") as conn:
+        rows = conn.execute("SELECT db_path FROM cucu_run").fetchall()
+    check.equal(rows, [("run_abc_1.db",)])

@@ -8,6 +8,7 @@ and this project closely adheres to [Semantic Versioning](https://semver.org/spe
 # 1.4.49
 
 - Change - speed up `cucu report` video encoding: encode scenario videos in parallel with the ultrafast x264 preset, let ffmpeg decode screenshots directly, and merge identical consecutive frames (`CUCU_VIDEO_ENCODE_WORKERS`, default `min(6, cpu count)`)
+- Fix - `cucu report` on a results folder moved or downloaded from another machine finds its feature folders, scenario configs, and videos instead of resolving them against the current directory
 
 # 1.4.48
 

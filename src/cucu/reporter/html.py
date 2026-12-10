@@ -16,7 +16,6 @@ from cucu.ansi_parser import parse_log_to_html
 from cucu.config import CONFIG
 from cucu.reporter import encoder as video_encoder
 from cucu.utils import (
-    behave_filepath_to_cucu_logpath,
     ellipsize_filename,
     parse_iso_timestamp,
 )
@@ -524,7 +523,18 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
                 logger.debug(
                     f"Combining cucu_runs, using db_path from worker: {db_path}"
                 )
-                feature_results_dir = Path(db_path).parent
+                # db_path is relative to the results dir; older run.db files
+                # store it relative to the original run's cwd, so drop
+                # leading parts until it resolves under this results dir
+                db_dir_parts = Path(db_path).parent.parts
+                feature_results_dir = next(
+                    (
+                        results.joinpath(*db_dir_parts[i:])
+                        for i in range(len(db_dir_parts))
+                        if results.joinpath(*db_dir_parts[i:]).is_dir()
+                    ),
+                    results,
+                )
 
             feature_dict["results_dir"] = feature_results_dir
             feature_dict["folder_name"] = ellipsize_filename(db_feature.name)
@@ -687,9 +697,12 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
                 logs_path = scenario_filepath / "logs"
 
                 # copy run level console log
-                cucu_log_path = behave_filepath_to_cucu_logpath(
-                    Path(db_feature.behave_filepath), results
-                )
+                # cucu run names this log after the feature when given a
+                # feature file and run.console.log when given a directory;
+                # don't re-read the feature file since it may not exist here
+                cucu_log_path = results / f"{db_feature.name}.console.log"
+                if not cucu_log_path.exists():
+                    cucu_log_path = results / "run.console.log"
                 if cucu_log_path.exists():
                     dest_log_path = logs_path / cucu_log_path.name.lower()
                     dest_log_path.parent.mkdir(parents=True, exist_ok=True)
