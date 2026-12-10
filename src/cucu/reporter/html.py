@@ -503,7 +503,7 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
         scenario_count = db.scenario.select().count()
         step_count = db.step.select().count()
         logger.info(
-            f"Starting to process {feature_count} features, {scenario_count} scenarios, {step_count} steps using {workers} workers and {video_encoder.encode_workers()} encoders"
+            f"Processing {feature_count} features, {scenario_count} scenarios, {step_count} steps using {workers} workers and {video_encoder.encode_workers()} encoders"
         )
 
         db_features = db.feature.select().order_by(db.feature.start_at)
