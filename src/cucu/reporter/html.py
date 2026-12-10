@@ -508,6 +508,7 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
 
         features = []
         video_count = 0
+        video_scenario_count = 0
         pending_videos = []
 
         for db_feature in db_features:
@@ -733,6 +734,7 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
                 screenshots_video_steps = None
 
                 if CONFIG.true("CUCU_SCREENSHOT_VIDEO"):
+                    video_scenario_count += 1
                     src_scenario_dir = (
                         Path(feature_dict["results_dir"])
                         / feature_dict["folder_name"]
@@ -862,9 +864,9 @@ def generate(results: Path, basepath: Path, workers: int | None = None):
             )
 
         logger.info(
-            f"Processed scenarios: {scenario_count} == videos: {video_count}"
+            f"Processed scenarios with video: {video_scenario_count} == videos: {video_count}"
         )
-        if video_count != scenario_count:
+        if video_count != video_scenario_count:
             logger.warning(
                 "❌ Failed to generated same number of videos to scenarios"
             )
