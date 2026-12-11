@@ -175,6 +175,24 @@
             }
         }
 
+        // an element inside a <label> whose text is exactly the query is
+        // labeled by it (e.g. <label><input type=radio><span>name</span></label>),
+        // so it must outrank elements that were merely swept in as siblings of
+        // an ancestor that also contains the text. A label with a `for`
+        // attribute only labels its target, so a label wrapping several
+        // controls (e.g. an input plus its select) does not boost the others.
+        if (!skipFullText && el.closest) {
+            var wrappingLabel = el.closest('label');
+            if (wrappingLabel && wrappingLabel !== el && (!wrappingLabel.hasAttribute('for') || wrappingLabel.control === el)) {
+                var labelText = getFullText(wrappingLabel);
+                if (equals(labelText, query)) {
+                    best = Math.max(best, WEIGHTS.area.immediate + WEIGHTS.match.exact);
+                } else if (equalsCi(labelText, query)) {
+                    best = Math.max(best, WEIGHTS.area.immediate + WEIGHTS.match.caselessexact);
+                }
+            }
+        }
+
         if (!skipFullText) {
             var ft = getFullText(el);
             if (equals(ft, query)) {

@@ -5,15 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project closely adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+# 1.4.49
+
+- Fix - fuzzy find no longer picks a sibling's radio button or checkbox when the shared container also contains the name; an element inside a `<label>` whose text exactly matches the name now ranks first
+- Fix - a `<label for=...>` only boosts its target element, so a label wrapping an input and a select does not change which one is found
+
+# 1.4.48
+
+- Fix - flaky feature tests that shared results or report folders with features running in parallel
+
 # 1.4.47
 
-<<<<<<< HEAD
-- Fix - flaky feature tests that shared results or report folders with features running in parallel
-=======
 - Fix - screenshot highlights in HTML reports are clipped to the screenshot, so a tall or partly off-screen element no longer draws a box past the image edge
 - Change - the replay view highlight uses the same magenta border as the classic view
 - Fix - elements fully outside the screenshot get no highlight instead of a thin line on the image edge
->>>>>>> origin/main
 
 # 1.4.46
 
