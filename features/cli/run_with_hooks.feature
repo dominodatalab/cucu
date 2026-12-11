@@ -342,8 +342,8 @@ Feature: Run with hooks
       """
         * # The --show-skips argument is necessary for both the `cucu run` command and the `cucu report` command
      When I run the command "cucu run {CUCU_RESULTS_DIR}/custom_hooks/echo.feature --show-skips --results {CUCU_RESULTS_DIR}/custom_hooks_results/ -l debug --no-color-output" and save stdout to "STDOUT", stderr to "STDERR" and expect exit code "1"
-     When I run the command "cucu report {CUCU_RESULTS_DIR}/custom_hooks_results --show-skips --output {CUCU_RESULTS_DIR}/browser-report" and expect exit code "0"
-      And I start a webserver at directory "{CUCU_RESULTS_DIR}/browser-report/" and save the port to the variable "PORT"
+     When I run the command "cucu report {CUCU_RESULTS_DIR}/custom_hooks_results --show-skips --output {CUCU_RESULTS_DIR}/custom_hooks_report" and expect exit code "0"
+      And I start a webserver at directory "{CUCU_RESULTS_DIR}/custom_hooks_report/" and save the port to the variable "PORT"
       And I open a browser at the url "http://{HOST_ADDRESS}:{PORT}/index.html"
      Then I should see a table that contains rows matching the following
         | .* | Feature that simply echoes "Hello World" | This is a scenario that simply echoes hello world | .* | error | .* |
