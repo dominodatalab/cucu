@@ -137,7 +137,20 @@ class Selenium(Browser):
 
             if ignore_ssl_certificate_errors:
                 options.add_argument("ignore-certificate-errors")
-            options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+            logging_prefs = {"browser": "ALL"}
+            if config.CONFIG.get("CUCU_BROWSER_5XX_CAPTURE"):
+                # record only Network DevTools events so 5xx responses can be
+                # collected after each step without Page/Timeline noise
+                logging_prefs["performance"] = "ALL"
+                options.add_experimental_option(
+                    "perfLoggingPrefs",
+                    {
+                        "enableNetwork": True,
+                        "enablePage": False,
+                        "enableTimeline": False,
+                    },
+                )
+            options.set_capability("goog:loggingPrefs", logging_prefs)
 
             if selenium_remote_url is not None:
                 logger.debug(f"webdriver.Remote init: {selenium_remote_url}")
@@ -260,17 +273,17 @@ class Selenium(Browser):
             return getattr(self.driver, "session_id", None)
         return None
 
-    def get_log(self):
+    def get_log(self, log_type="browser"):
         if config.CONFIG["CUCU_BROWSER"] == "firefox":
             return []
 
         try:
             # local selenium
-            return self.driver.get_log("browser")
+            return self.driver.get_log(log_type)
         except AttributeError:
             # remote selemium
             # workaround from https://github.com/SeleniumHQ/selenium/issues/15772#issuecomment-3357920550
-            return self.driver.execute(Command.GET_LOG, {"type": "browser"})[
+            return self.driver.execute(Command.GET_LOG, {"type": log_type})[
                 "value"
             ]
 
