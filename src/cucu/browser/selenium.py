@@ -140,14 +140,13 @@ class Selenium(Browser):
             logging_prefs = {"browser": "ALL"}
             if config.CONFIG.get("CUCU_BROWSER_5XX_CAPTURE"):
                 # record only Network DevTools events so 5xx responses can be
-                # collected after each step without Page/Timeline noise
+                # collected after each step without Page noise
                 logging_prefs["performance"] = "ALL"
                 options.add_experimental_option(
                     "perfLoggingPrefs",
                     {
                         "enableNetwork": True,
                         "enablePage": False,
-                        "enableTimeline": False,
                     },
                 )
             options.set_capability("goog:loggingPrefs", logging_prefs)

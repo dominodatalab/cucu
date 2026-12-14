@@ -1,3 +1,7 @@
+import socket
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
+
 from cucu import (
     CucuPassThroughError,
     StopRetryException,
@@ -6,6 +10,7 @@ from cucu import (
     run_steps,
     step,
 )
+from cucu.config import CONFIG
 
 
 @step("I use a step with substeps that log")
@@ -182,3 +187,44 @@ def raise_type_error_passthrough_tuple(_, msg):
 )
 def raise_runtime_error_with_tuple_passthrough(_, msg):
     raise RuntimeError(msg)
+
+
+class FixedStatusHandler(BaseHTTPRequestHandler):
+    """responds to every GET with the status of its server, like a gateway"""
+
+    server_version = "fake-gateway"
+    sys_version = ""
+
+    def do_GET(self):
+        body = b"<html><head><title>Gateway Error</title></head><body><h1>Gateway Error</h1></body></html>"
+        self.send_response(self.server.status)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Domino-Server", "fake-app")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        return
+
+
+@step(
+    'I start a webserver that always responds with status "{status}" and save the port to the variable "{variable}"'
+)
+def start_webserver_with_fixed_status(ctx, status, variable):
+    httpd = HTTPServer(("", 0), FixedStatusHandler)
+    httpd.status = int(status)
+    thread = Thread(target=httpd.serve_forever)
+    thread.start()
+
+    _, port = httpd.server_address
+    CONFIG[variable] = str(port)
+
+    with socket.create_connection(("localhost", port), timeout=5):
+        pass
+
+    def shutdown_webserver(_):
+        httpd.shutdown()
+        thread.join()
+
+    register_after_this_scenario_hook(shutdown_webserver)
