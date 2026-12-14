@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -190,3 +191,88 @@ def test_take_screenshot_clips_highlight_to_viewport(
     check.almost_equal(highlight["left_ratio"], expected_ratios["left"])
     check.almost_equal(highlight["height_ratio"], expected_ratios["height"])
     check.almost_equal(highlight["width_ratio"], expected_ratios["width"])
+
+
+def _perf_entry(method, **params):
+    message = {"message": {"method": method, "params": params}}
+    return {"level": "INFO", "message": json.dumps(message)}
+
+
+def _response_received(request_id, status, url="https://d.test/x", **headers):
+    return _perf_entry(
+        "Network.responseReceived",
+        requestId=request_id,
+        response={"url": url, "status": status, "headers": headers},
+    )
+
+
+def _extra_info(request_id, status, **headers):
+    return _perf_entry(
+        "Network.responseReceivedExtraInfo",
+        requestId=request_id,
+        statusCode=status,
+        headers=headers,
+    )
+
+
+@pytest.mark.parametrize(
+    "performance_log, expected",
+    [
+        pytest.param([], [], id="empty"),
+        pytest.param(
+            [
+                _response_received("1", 200),
+                _response_received("2", 404),
+                _perf_entry("Network.requestWillBeSent", requestId="3"),
+                _perf_entry("Page.frameNavigated"),
+            ],
+            [],
+            id="only-non-5xx-and-other-events",
+        ),
+        pytest.param(
+            [_response_received("1", 502, Server="awselb/2.0")],
+            [
+                {
+                    "url": "https://d.test/x",
+                    "status": 502,
+                    "headers": {"Server": "awselb/2.0"},
+                }
+            ],
+            id="502-response-received",
+        ),
+        pytest.param(
+            [
+                _response_received("1", 502, Server="awselb/2.0"),
+                _extra_info(
+                    "1", 502, server="nginx", **{"domino-server": "x"}
+                ),
+            ],
+            [
+                {
+                    "url": "https://d.test/x",
+                    "status": 502,
+                    "headers": {"server": "nginx", "domino-server": "x"},
+                }
+            ],
+            id="extra-info-headers-replace-response-headers",
+        ),
+        pytest.param(
+            [_extra_info("1", 503, server="nginx")],
+            [{"url": None, "status": 503, "headers": {"server": "nginx"}}],
+            id="extra-info-only",
+        ),
+        pytest.param(
+            [
+                _response_received("1", 500, url="https://d.test/a"),
+                _response_received("2", 504, url="https://d.test/b"),
+            ],
+            [
+                {"url": "https://d.test/a", "status": 500, "headers": {}},
+                {"url": "https://d.test/b", "status": 504, "headers": {}},
+            ],
+            id="multiple-5xx",
+        ),
+    ],
+)
+def test_extract_5xx_responses(performance_log, expected):
+    assert utils.extract_5xx_responses(performance_log) == expected

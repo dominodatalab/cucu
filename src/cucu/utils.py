@@ -4,6 +4,7 @@ the src/cucu/__init__.py
 """
 
 import hashlib
+import json
 import logging
 import os
 import pkgutil
@@ -594,3 +595,49 @@ class SeleniumKeepAlive:
 
             # Wait before next ping
             time.sleep(self.interval)
+
+
+def extract_5xx_responses(performance_log):
+    """
+    extract the HTTP responses with status >= 500 from the entries returned by
+    selenium's "performance" log
+
+    Network.responseReceived carries the url, status and headers.
+    Network.responseReceivedExtraInfo (matched by requestId) carries the raw
+    headers as received on the wire and replaces the former's headers, which
+    can be incomplete.
+
+    Returns:
+        a list of {"url", "status", "headers"} dicts
+    """
+    responses = {}
+    for entry in performance_log:
+        # most entries are not responses, skip them before parsing the JSON
+        if "Network.responseReceived" not in entry["message"]:
+            continue
+
+        event = json.loads(entry["message"])["message"]
+        params = event["params"]
+        request_id = params["requestId"]
+
+        if event["method"] == "Network.responseReceived":
+            response = params["response"]
+            status = response["status"]
+            url = response["url"]
+            headers = response["headers"]
+        else:
+            status = params["statusCode"]
+            url = None
+            headers = params["headers"]
+
+        if status < 500:
+            continue
+
+        known = responses.setdefault(
+            request_id, {"url": url, "status": status, "headers": headers}
+        )
+        known["url"] = known["url"] or url
+        if event["method"] == "Network.responseReceivedExtraInfo":
+            known["headers"] = headers
+
+    return list(responses.values())
