@@ -18,6 +18,7 @@ from cucu.utils import (
     TeeStream,
     build_debug_output,
     ellipsize_filename,
+    extract_5xx_responses,
     get_iso_timestamp_with_ms,
     parse_iso_timestamp,
     take_screenshot,
@@ -146,6 +147,15 @@ def before_scenario(ctx, scenario):
             encoding="utf-8",
         )
         ctx.browser_log_tee = TeeStream(ctx.browser_log_file)
+
+        # 5xx responses seen by the browser, see CUCU_BROWSER_5XX_CAPTURE
+        ctx.browser_5xx_log_file = None
+        if CONFIG["CUCU_BROWSER_5XX_CAPTURE"]:
+            ctx.browser_5xx_log_file = open(
+                ctx.scenario_logs_dir / "browser_5xx_responses.log.txt",
+                "w",
+                encoding="utf-8",
+            )
 
     # run before all scenario hooks
     scenario.before_hook_results = []
@@ -308,6 +318,8 @@ def cleanup_browsers(ctx):
         browser.quit()
 
     ctx.browser_log_file.close()
+    if ctx.browser_5xx_log_file:
+        ctx.browser_5xx_log_file.close()
 
     ctx.browsers = []
 
@@ -440,6 +452,15 @@ def after_step(ctx, step):
                 log_entry = json.dumps(log)
                 step.browser_logs.append(log)
                 ctx.browser_log_tee.write(f"{log_entry}\n")
+
+            if ctx.browser_5xx_log_file:
+                for response in extract_5xx_responses(
+                    ctx.browser.get_log("performance")
+                ):
+                    ctx.browser_5xx_log_file.write(
+                        json.dumps({"step": step.name, **response}) + "\n"
+                    )
+                ctx.browser_5xx_log_file.flush()
 
             tab_info = ctx.browser.get_tab_info()
 

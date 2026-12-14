@@ -277,6 +277,12 @@ class Selenium(Browser):
         if config.CONFIG["CUCU_BROWSER"] == "firefox":
             return []
 
+        # only chrome is started with the performance log enabled
+        if log_type == "performance" and not config.CONFIG[
+            "CUCU_BROWSER"
+        ].startswith("chrome"):
+            return []
+
         try:
             # local selenium
             return self.driver.get_log(log_type)
