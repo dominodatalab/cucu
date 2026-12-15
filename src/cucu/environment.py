@@ -8,7 +8,6 @@ from pathlib import Path
 import yaml
 from behave.model import Status
 from mpire.exception import InterruptWorker
-from selenium.common.exceptions import WebDriverException
 
 from cucu import config, init_scenario_hook_variables, logger
 from cucu.config import CONFIG
@@ -311,12 +310,40 @@ def download_mht_data(ctx):
             browser.download_mht(mht_pathname)
 
 
+def write_5xx_responses(ctx, browser, step_name):
+    """
+    append the 5xx responses the browser saw since the last read to the
+    scenario's browser_5xx_responses.log.txt, see CUCU_BROWSER_5XX_CAPTURE
+    """
+    if not ctx.browser_5xx_log_file:
+        return
+
+    try:
+        responses = extract_5xx_responses(
+            browser.get_log("performance"), ctx.browser_5xx_written
+        )
+    except Exception as exception:
+        # a diagnostic must not fail the scenario: a reused browser started
+        # without the performance log, a closed session, a bad remote answer
+        logger.debug(f"unable to read 5xx responses: {exception}")
+        return
+
+    for response in responses:
+        ctx.browser_5xx_log_file.write(
+            json.dumps({"step": step_name, **response}) + "\n"
+        )
+    ctx.browser_5xx_log_file.flush()
+
+
 def cleanup_browsers(ctx):
     # close the browser unless someone has set the keep browser alive
     # environment variable which allows tests to reuse the same browser
     # session
 
     for browser in ctx.browsers:
+        # network events after the last step's read, e.g. from hooks or
+        # requests still in flight, would otherwise be lost
+        write_5xx_responses(ctx, browser, "(after the last step)")
         browser.quit()
 
     ctx.browser_log_file.close()
@@ -455,23 +482,7 @@ def after_step(ctx, step):
                 step.browser_logs.append(log)
                 ctx.browser_log_tee.write(f"{log_entry}\n")
 
-            if ctx.browser_5xx_log_file:
-                try:
-                    responses = extract_5xx_responses(
-                        ctx.browser.get_log("performance"),
-                        ctx.browser_5xx_written,
-                    )
-                except WebDriverException as exception:
-                    # a diagnostic must not fail the scenario, e.g. a reused
-                    # browser that was started without the performance log
-                    logger.debug(f"unable to read 5xx responses: {exception}")
-                    responses = []
-
-                for response in responses:
-                    ctx.browser_5xx_log_file.write(
-                        json.dumps({"step": step.name, **response}) + "\n"
-                    )
-                ctx.browser_5xx_log_file.flush()
+            write_5xx_responses(ctx, ctx.browser, step.name)
 
             tab_info = ctx.browser.get_tab_info()
 
