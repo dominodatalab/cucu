@@ -203,7 +203,7 @@ def gather_scenario_frames(steps_list, scenario_dir):
         for img_data in s.screenshots or []:
             img_path = _resolve_image_path(img_data, scenario_dir)
             if img_path:
-                step_specs.append(("image", str(img_path)))
+                step_specs.append(("image", str(img_path.resolve())))
         if not step_specs:
             step_text = f"{s.keyword} {s.name}"
             if s.text:
@@ -281,6 +281,7 @@ def encode_frame_specs(frame_specs, output_path, width, height):
                     "-y",
                     "-loglevel",
                     "error",
+                    "-xerror",
                     "-f",
                     "concat",
                     "-safe",

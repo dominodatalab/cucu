@@ -276,3 +276,37 @@ def test_encode_frame_specs_failure_leaves_no_partial_file(tmp_path):
 
     assert encode_frame_specs(specs, output, 64, 64) is None
     assert list(tmp_path.iterdir()) == []
+
+
+def test_encode_with_relative_results_dir(tmp_path, monkeypatch):
+    scenario_dir = tmp_path / "results" / "feature" / "scenario"
+    scenario_dir.mkdir(parents=True)
+    _render_text_card("x", "Given", "passed", 64, 64).save(
+        scenario_dir / "0001 - step.png"
+    )
+    monkeypatch.chdir(tmp_path)
+    steps = [
+        _fake_step(name="no screenshot"),
+        _fake_step(shots=[{"html_src": "0001 - step.png"}]),
+    ]
+
+    frame_specs, width, height = gather_scenario_frames(
+        steps, scenario_dir.relative_to(tmp_path)
+    )
+    output = tmp_path / "screenshots.mp4"
+
+    assert encode_frame_specs(frame_specs, output, width, height) == output
+    assert _frame_count(output) == 2
+
+
+def test_encode_frame_specs_fails_when_a_later_frame_is_undecodable(tmp_path):
+    corrupt = tmp_path / "corrupt.png"
+    corrupt.write_bytes(b"not a png")
+    output = tmp_path / "screenshots.mp4"
+    specs = [
+        ("card", "Given a step", "Given", "passed"),
+        ("image", str(corrupt)),
+    ]
+
+    assert encode_frame_specs(specs, output, 64, 64) is None
+    assert not output.exists()
