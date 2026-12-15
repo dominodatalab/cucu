@@ -151,6 +151,7 @@ def before_scenario(ctx, scenario):
 
         # 5xx responses seen by the browser, see CUCU_BROWSER_5XX_CAPTURE
         ctx.browser_5xx_log_file = None
+        ctx.browser_5xx_written = {}
         if CONFIG.true("CUCU_BROWSER_5XX_CAPTURE"):
             ctx.browser_5xx_log_file = open(
                 ctx.scenario_logs_dir / "browser_5xx_responses.log.txt",
@@ -457,7 +458,8 @@ def after_step(ctx, step):
             if ctx.browser_5xx_log_file:
                 try:
                     responses = extract_5xx_responses(
-                        ctx.browser.get_log("performance")
+                        ctx.browser.get_log("performance"),
+                        ctx.browser_5xx_written,
                     )
                 except WebDriverException as exception:
                     # a diagnostic must not fail the scenario, e.g. a reused

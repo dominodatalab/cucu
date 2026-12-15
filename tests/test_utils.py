@@ -216,79 +216,171 @@ def _extra_info(request_id, status, **headers):
 
 
 @pytest.mark.parametrize(
-    "performance_log, expected",
+    "performance_logs, expected",
     [
-        pytest.param([], [], id="empty"),
+        pytest.param([[]], [], id="empty"),
         pytest.param(
             [
-                _response_received("1", 200),
-                _response_received("2", 404),
-                _perf_entry("Network.requestWillBeSent", requestId="3"),
-                _perf_entry("Page.frameNavigated"),
+                [
+                    _response_received("1", 200),
+                    _response_received("2", 404),
+                    _perf_entry("Network.requestWillBeSent", requestId="3"),
+                    _perf_entry("Page.frameNavigated"),
+                ]
             ],
             [],
             id="only-non-5xx-and-other-events",
         ),
         pytest.param(
-            [_response_received("1", 502, Server="awselb/2.0")],
+            [[_response_received("1", 502, Server="awselb/2.0")]],
             [
                 {
                     "url": "https://d.test/x",
                     "status": 502,
                     "headers": {"Server": "awselb/2.0"},
+                    "requestId": "1",
                 }
             ],
             id="502-response-received",
         ),
         pytest.param(
             [
-                _response_received("1", 502, Server="awselb/2.0"),
-                _extra_info(
-                    "1", 502, server="nginx", **{"domino-server": "x"}
-                ),
+                [
+                    _response_received("1", 502, Server="awselb/2.0"),
+                    _extra_info(
+                        "1", 502, server="nginx", **{"domino-server": "x"}
+                    ),
+                ]
             ],
             [
                 {
                     "url": "https://d.test/x",
                     "status": 502,
                     "headers": {"server": "nginx", "domino-server": "x"},
+                    "requestId": "1",
                 }
             ],
-            id="extra-info-headers-replace-response-headers",
+            id="extra-info-headers-replace-response-headers-in-one-read",
         ),
         pytest.param(
-            [_extra_info("1", 503, server="nginx")],
-            [{"url": None, "status": 503, "headers": {"server": "nginx"}}],
+            [[_extra_info("1", 503, server="nginx")]],
+            [
+                {
+                    "url": None,
+                    "status": 503,
+                    "headers": {"server": "nginx"},
+                    "requestId": "1",
+                }
+            ],
             id="extra-info-only",
         ),
         pytest.param(
             [
-                _perf_entry(
-                    "Network.responseReceivedEarlyHints",
-                    requestId="1",
-                    headers={"Link": "</a.css>; rel=preload"},
-                ),
-                _perf_entry(
-                    "Network.responseReceivedExtraInfo",
-                    requestId="2",
-                    headers={},
-                ),
+                [
+                    _perf_entry(
+                        "Network.responseReceivedEarlyHints",
+                        requestId="1",
+                        headers={"Link": "</a.css>; rel=preload"},
+                    ),
+                    _perf_entry(
+                        "Network.responseReceivedExtraInfo",
+                        requestId="2",
+                        headers={},
+                    ),
+                ]
             ],
             [],
             id="early-hints-and-extra-info-without-status-are-ignored",
         ),
         pytest.param(
             [
-                _response_received("1", 500, url="https://d.test/a"),
-                _response_received("2", 504, url="https://d.test/b"),
+                [
+                    _response_received("1", 500, url="https://d.test/a"),
+                    _response_received("2", 504, url="https://d.test/b"),
+                ]
             ],
             [
-                {"url": "https://d.test/a", "status": 500, "headers": {}},
-                {"url": "https://d.test/b", "status": 504, "headers": {}},
+                {
+                    "url": "https://d.test/a",
+                    "status": 500,
+                    "headers": {},
+                    "requestId": "1",
+                },
+                {
+                    "url": "https://d.test/b",
+                    "status": 504,
+                    "headers": {},
+                    "requestId": "2",
+                },
             ],
             id="multiple-5xx",
         ),
+        pytest.param(
+            [
+                [_response_received("1", 502, Server="awselb/2.0")],
+                [_extra_info("1", 502, server="nginx")],
+            ],
+            [
+                {
+                    "url": "https://d.test/x",
+                    "status": 502,
+                    "headers": {"Server": "awselb/2.0"},
+                    "requestId": "1",
+                },
+                {
+                    "requestId": "1",
+                    "status": 502,
+                    "update": True,
+                    "headers": {"server": "nginx"},
+                },
+            ],
+            id="extra-info-in-a-later-read-adds-an-update-record",
+        ),
+        pytest.param(
+            [
+                [_extra_info("1", 502, server="nginx")],
+                [_response_received("1", 502, Server="awselb/2.0")],
+            ],
+            [
+                {
+                    "url": None,
+                    "status": 502,
+                    "headers": {"server": "nginx"},
+                    "requestId": "1",
+                },
+                {
+                    "requestId": "1",
+                    "status": 502,
+                    "update": True,
+                    "url": "https://d.test/x",
+                },
+            ],
+            id="response-received-in-a-later-read-adds-the-url-only",
+        ),
+        pytest.param(
+            [
+                [
+                    _response_received("1", 502, Server="awselb/2.0"),
+                    _extra_info("1", 502, server="nginx"),
+                ],
+                [_extra_info("1", 502, server="nginx")],
+            ],
+            [
+                {
+                    "url": "https://d.test/x",
+                    "status": 502,
+                    "headers": {"server": "nginx"},
+                    "requestId": "1",
+                }
+            ],
+            id="repeated-event-for-a-written-request-writes-nothing",
+        ),
     ],
 )
-def test_extract_5xx_responses(performance_log, expected):
-    assert utils.extract_5xx_responses(performance_log) == expected
+def test_extract_5xx_responses(performance_logs, expected):
+    written = {}
+    records = []
+    for performance_log in performance_logs:
+        records += utils.extract_5xx_responses(performance_log, written)
+
+    assert records == expected

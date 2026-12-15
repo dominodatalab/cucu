@@ -597,7 +597,7 @@ class SeleniumKeepAlive:
             time.sleep(self.interval)
 
 
-def extract_5xx_responses(performance_log):
+def extract_5xx_responses(performance_log, written=None):
     """
     extract the HTTP responses with status >= 500 from the entries returned by
     selenium's "performance" log
@@ -607,10 +607,18 @@ def extract_5xx_responses(performance_log):
     headers as received on the wire and replaces the former's headers, which
     can be incomplete.
 
+    The two events of one request can be read in different calls, since the
+    performance log is cleared by every read. Pass the same `written` dict to
+    every call of a scenario so a request is written once, and an event that
+    arrives later only produces a short {"requestId", "status", "update"} record
+    with what the first record was missing (the "url" or the raw "headers").
+
     Returns:
-        a list of {"url", "status", "headers"} dicts
+        a list of {"url", "status", "headers", "requestId"} dicts, followed by
+        any update records
     """
-    responses = {}
+    written = {} if written is None else written
+    batch = {}
     for entry in performance_log:
         # most entries are not responses, skip them before parsing the JSON
         if "Network.responseReceived" not in entry["message"]:
@@ -637,11 +645,47 @@ def extract_5xx_responses(performance_log):
         if status < 500:
             continue
 
-        known = responses.setdefault(
-            request_id, {"url": url, "status": status, "headers": headers}
+        known = batch.setdefault(
+            request_id,
+            {"url": url, "status": status, "headers": headers, "raw": False},
         )
         known["url"] = known["url"] or url
         if method == "Network.responseReceivedExtraInfo":
             known["headers"] = headers
+            known["raw"] = True
 
-    return list(responses.values())
+    records = []
+    for request_id, response in batch.items():
+        previous = written.get(request_id)
+        if previous is None:
+            written[request_id] = {
+                "url": response["url"],
+                "raw": response["raw"],
+            }
+            records.append(
+                {
+                    "url": response["url"],
+                    "status": response["status"],
+                    "headers": response["headers"],
+                    "requestId": request_id,
+                }
+            )
+            continue
+
+        update = {}
+        if response["url"] and not previous["url"]:
+            update["url"] = previous["url"] = response["url"]
+        if response["raw"] and not previous["raw"]:
+            update["headers"] = response["headers"]
+            previous["raw"] = True
+        if update:
+            records.append(
+                {
+                    "requestId": request_id,
+                    "status": response["status"],
+                    "update": True,
+                    **update,
+                }
+            )
+
+    return records
