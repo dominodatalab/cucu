@@ -263,6 +263,22 @@ def _extra_info(request_id, status, **headers):
         ),
         pytest.param(
             [
+                _perf_entry(
+                    "Network.responseReceivedEarlyHints",
+                    requestId="1",
+                    headers={"Link": "</a.css>; rel=preload"},
+                ),
+                _perf_entry(
+                    "Network.responseReceivedExtraInfo",
+                    requestId="2",
+                    headers={},
+                ),
+            ],
+            [],
+            id="early-hints-and-extra-info-without-status-are-ignored",
+        ),
+        pytest.param(
+            [
                 _response_received("1", 500, url="https://d.test/a"),
                 _response_received("2", 504, url="https://d.test/b"),
             ],

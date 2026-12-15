@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 from behave.model import Status
 from mpire.exception import InterruptWorker
+from selenium.common.exceptions import WebDriverException
 
 from cucu import config, init_scenario_hook_variables, logger
 from cucu.config import CONFIG
@@ -150,7 +151,7 @@ def before_scenario(ctx, scenario):
 
         # 5xx responses seen by the browser, see CUCU_BROWSER_5XX_CAPTURE
         ctx.browser_5xx_log_file = None
-        if CONFIG["CUCU_BROWSER_5XX_CAPTURE"]:
+        if CONFIG.true("CUCU_BROWSER_5XX_CAPTURE"):
             ctx.browser_5xx_log_file = open(
                 ctx.scenario_logs_dir / "browser_5xx_responses.log.txt",
                 "w",
@@ -454,9 +455,17 @@ def after_step(ctx, step):
                 ctx.browser_log_tee.write(f"{log_entry}\n")
 
             if ctx.browser_5xx_log_file:
-                for response in extract_5xx_responses(
-                    ctx.browser.get_log("performance")
-                ):
+                try:
+                    responses = extract_5xx_responses(
+                        ctx.browser.get_log("performance")
+                    )
+                except WebDriverException as exception:
+                    # a diagnostic must not fail the scenario, e.g. a reused
+                    # browser that was started without the performance log
+                    logger.debug(f"unable to read 5xx responses: {exception}")
+                    responses = []
+
+                for response in responses:
                     ctx.browser_5xx_log_file.write(
                         json.dumps({"step": step.name, **response}) + "\n"
                     )

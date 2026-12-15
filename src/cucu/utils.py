@@ -617,18 +617,22 @@ def extract_5xx_responses(performance_log):
             continue
 
         event = json.loads(entry["message"])["message"]
+        method = event["method"]
         params = event["params"]
         request_id = params["requestId"]
 
-        if event["method"] == "Network.responseReceived":
+        if method == "Network.responseReceived":
             response = params["response"]
             status = response["status"]
             url = response["url"]
             headers = response["headers"]
-        else:
-            status = params["statusCode"]
+        elif method == "Network.responseReceivedExtraInfo":
+            status = params.get("statusCode", 0)
             url = None
             headers = params["headers"]
+        else:
+            # e.g. Network.responseReceivedEarlyHints
+            continue
 
         if status < 500:
             continue
@@ -637,7 +641,7 @@ def extract_5xx_responses(performance_log):
             request_id, {"url": url, "status": status, "headers": headers}
         )
         known["url"] = known["url"] or url
-        if event["method"] == "Network.responseReceivedExtraInfo":
+        if method == "Network.responseReceivedExtraInfo":
             known["headers"] = headers
 
     return list(responses.values())

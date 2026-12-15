@@ -138,7 +138,7 @@ class Selenium(Browser):
             if ignore_ssl_certificate_errors:
                 options.add_argument("ignore-certificate-errors")
             logging_prefs = {"browser": "ALL"}
-            if config.CONFIG.get("CUCU_BROWSER_5XX_CAPTURE"):
+            if config.CONFIG.true("CUCU_BROWSER_5XX_CAPTURE"):
                 # record only Network DevTools events so 5xx responses can be
                 # collected after each step without Page noise
                 logging_prefs["performance"] = "ALL"
