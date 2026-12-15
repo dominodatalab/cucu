@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project closely adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+# 1.4.50
+
+- Add - `CUCU_BROWSER_5XX_CAPTURE` (chrome only, default off) writes every 5xx response the browser gets, with its url, status and headers such as `Server`, to the scenario's `logs/browser_5xx_responses.log.txt`
+
 # 1.4.49
 
 - Fix - fuzzy find no longer picks a sibling's radio button or checkbox when the shared container also contains the name; an element inside a `<label>` whose text exactly matches the name now ranks first
