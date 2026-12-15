@@ -13,3 +13,12 @@ Feature: Browser 5xx responses
       And I should see the file at "{CUCU_RESULTS_DIR}/5xx-responses/Feature with 5xx responses/Scenario without 5xx responses/logs/browser_5xx_responses.log.txt" is equal to the following:
       """
       """
+
+  Scenario: User is warned and gets no 5xx log file when the browser is not chrome
+    # the scenario never starts a browser, so firefox does not need to be installed
+    When I run the command "cucu run data/features/echo.feature --results {CUCU_RESULTS_DIR}/5xx-responses-firefox --browser firefox --env CUCU_BROWSER_5XX_CAPTURE=true" and save stdout to "STDOUT" and expect exit code "0"
+    Then I should see the file at "{CUCU_RESULTS_DIR}/5xx-responses-firefox/Echo/Echo an environment variable/logs/cucu.debug.console.log" contains the following:
+      """
+      CUCU_BROWSER_5XX_CAPTURE is only supported on chrome, ignoring it for firefox
+      """
+    And I should not see a file at "{CUCU_RESULTS_DIR}/5xx-responses-firefox/Echo/Echo an environment variable/logs/browser_5xx_responses.log.txt"

@@ -217,14 +217,16 @@ def start_webserver_with_fixed_status(ctx, status, variable):
     thread = Thread(target=httpd.serve_forever)
     thread.start()
 
+    def shutdown_webserver(_):
+        httpd.shutdown()
+        thread.join()
+
+    # registered before anything below can fail, or the non-daemon thread
+    # would keep the process from exiting
+    register_after_this_scenario_hook(shutdown_webserver)
+
     _, port = httpd.server_address
     CONFIG[variable] = str(port)
 
     with socket.create_connection(("localhost", port), timeout=5):
         pass
-
-    def shutdown_webserver(_):
-        httpd.shutdown()
-        thread.join()
-
-    register_after_this_scenario_hook(shutdown_webserver)

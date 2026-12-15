@@ -152,11 +152,18 @@ def before_scenario(ctx, scenario):
         ctx.browser_5xx_log_file = None
         ctx.browser_5xx_written = {}
         if CONFIG.true("CUCU_BROWSER_5XX_CAPTURE"):
-            ctx.browser_5xx_log_file = open(
-                ctx.scenario_logs_dir / "browser_5xx_responses.log.txt",
-                "w",
-                encoding="utf-8",
-            )
+            if CONFIG["CUCU_BROWSER"].startswith("chrome"):
+                ctx.browser_5xx_log_file = open(
+                    ctx.scenario_logs_dir / "browser_5xx_responses.log.txt",
+                    "w",
+                    encoding="utf-8",
+                )
+            else:
+                # no file, so a missing log is not mistaken for "no 5xx seen"
+                logger.warning(
+                    "CUCU_BROWSER_5XX_CAPTURE is only supported on chrome, "
+                    f"ignoring it for {CONFIG['CUCU_BROWSER']}"
+                )
 
     # run before all scenario hooks
     scenario.before_hook_results = []

@@ -474,7 +474,7 @@ CONFIG.define(
 )
 CONFIG.define(
     "CUCU_BROWSER_5XX_CAPTURE",
-    "when set to 'True' (chrome only) records Network events and writes every 5xx response (url, status, headers) seen after each step to logs/browser_5xx_responses.log.txt; must be set before the browser starts",
+    "when set to 'True' (chrome only, ignored with a warning for other browsers) records Network events and writes every 5xx response (url, status, headers) seen after each step to logs/browser_5xx_responses.log.txt; must be set before the browser starts",
     default=False,
 )
 CONFIG.define(
