@@ -4,6 +4,7 @@ the src/cucu/__init__.py
 """
 
 import hashlib
+import json
 import logging
 import math
 import os
@@ -595,6 +596,100 @@ class SeleniumKeepAlive:
 
             # Wait before next ping
             time.sleep(self.interval)
+
+
+def extract_5xx_responses(performance_log, written=None):
+    """
+    extract the HTTP responses with status >= 500 from the entries returned by
+    selenium's "performance" log
+
+    Network.responseReceived carries the url, status and headers.
+    Network.responseReceivedExtraInfo (matched by requestId) carries the raw
+    headers as received on the wire and replaces the former's headers, which
+    can be incomplete.
+
+    The two events of one request can be read in different calls, since the
+    performance log is cleared by every read. Pass the same `written` dict to
+    every call of a scenario so a request is written once, and an event that
+    arrives later only produces a short {"requestId", "status", "update"} record
+    with what the first record was missing (the "url" or the raw "headers").
+
+    Returns:
+        a list of {"url", "status", "headers", "requestId"} dicts, followed by
+        any update records
+    """
+    written = {} if written is None else written
+    batch = {}
+    for entry in performance_log:
+        # most entries are not responses, skip them before parsing the JSON
+        if "Network.responseReceived" not in entry["message"]:
+            continue
+
+        event = json.loads(entry["message"])["message"]
+        method = event["method"]
+        params = event["params"]
+        request_id = params["requestId"]
+
+        if method == "Network.responseReceived":
+            response = params["response"]
+            status = response["status"]
+            url = response["url"]
+            headers = response["headers"]
+        elif method == "Network.responseReceivedExtraInfo":
+            status = params.get("statusCode", 0)
+            url = None
+            headers = params["headers"]
+        else:
+            # e.g. Network.responseReceivedEarlyHints
+            continue
+
+        if status < 500:
+            continue
+
+        known = batch.setdefault(
+            request_id,
+            {"url": url, "status": status, "headers": headers, "raw": False},
+        )
+        known["url"] = known["url"] or url
+        if method == "Network.responseReceivedExtraInfo":
+            known["headers"] = headers
+            known["raw"] = True
+
+    records = []
+    for request_id, response in batch.items():
+        previous = written.get(request_id)
+        if previous is None:
+            written[request_id] = {
+                "url": response["url"],
+                "raw": response["raw"],
+            }
+            records.append(
+                {
+                    "url": response["url"],
+                    "status": response["status"],
+                    "headers": response["headers"],
+                    "requestId": request_id,
+                }
+            )
+            continue
+
+        update = {}
+        if response["url"] and not previous["url"]:
+            update["url"] = previous["url"] = response["url"]
+        if response["raw"] and not previous["raw"]:
+            update["headers"] = response["headers"]
+            previous["raw"] = True
+        if update:
+            records.append(
+                {
+                    "requestId": request_id,
+                    "status": response["status"],
+                    "update": True,
+                    **update,
+                }
+            )
+
+    return records
 
 
 CGROUP_ROOT = Path("/sys/fs/cgroup")
