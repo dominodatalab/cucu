@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project closely adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+# 1.4.50
+
+- Change - speed up `cucu report` video encoding: encode scenario videos in parallel with the ultrafast x264 preset, let ffmpeg decode screenshots directly, and merge identical consecutive frames (`CUCU_VIDEO_ENCODE_WORKERS`)
+- Fix - `cucu report` on a results folder moved or downloaded from another machine finds its feature folders, scenario configs, and videos instead of resolving them against the current directory
+- Fix - `cucu report` compares the video count against scenarios recorded with `CUCU_SCREENSHOT_VIDEO` on instead of warning on every run without video
+- Change - `cucu report` sizes its render (`min(4, CPUs)`) and video encode (`min(6, CPUs)`) pools from the CPUs actually available, honoring CPU affinity and container cgroup quotas; `-w/--workers` (and `cucu run --workers` with `--generate-report`) still overrides the render pool
+- Fix - report videos encode from a relative results folder (the default `results`), and a frame that fails to decode fails the video instead of leaving a truncated one
+
 # 1.4.49
 
 - Fix - fuzzy find no longer picks a sibling's radio button or checkbox when the shared container also contains the name; an element inside a `<label>` whose text exactly matches the name now ranks first
